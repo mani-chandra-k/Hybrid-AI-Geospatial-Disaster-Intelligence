@@ -1,0 +1,55 @@
+{
+  "accuracy": 0.94,
+  "precision": 0.9767,
+  "recall": 0.8936,
+  "f1": 0.9333,
+  "roc_auc": 0.994,
+  "confusion_matrix": [
+    [
+      52,
+      1
+    ],
+    [
+      5,
+      42
+    ]
+  ],
+  "n_train": 400,
+  "n_test": 100,
+  "features": [
+    "temperature",
+    "rainfall",
+    "humidity",
+    "wind_speed",
+    "soil_moisture",
+    "river_level",
+    "population_density",
+    "past_disaster_count",
+    "elevation",
+    "distance_to_river",
+    "distance_to_coast",
+    "flood_risk_index",
+    "coastal_risk_index",
+    "vulnerability_index",
+    "land_use_encoded"
+  ],
+  "feature_importances": {
+    "rainfall": 0.2073,
+    "river_level": 0.19,
+    "wind_speed": 0.1465,
+    "humidity": 0.112,
+    "flood_risk_index": 0.0668,
+    "coastal_risk_index": 0.0457,
+    "soil_moisture": 0.0428,
+    "distance_to_coast": 0.0352,
+    "elevation": 0.0314,
+    "distance_to_river": 0.0266,
+    "population_density": 0.025,
+    "vulnerability_index": 0.0233,
+    "temperature": 0.0214,
+    "past_disaster_count": 0.0188,
+    "land_use_encoded": 0.0073
+  },
+  "cv_mean": 0.948,
+  "cv_std": 0.0232
+}

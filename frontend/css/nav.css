@@ -1,0 +1,68 @@
+/* ============================================================
+   nav.css  –  Navigation + Page shell
+   ============================================================ */
+
+/* ── Nav ── */
+#nav {
+  position: sticky; top: 0; z-index: 100;
+  background: rgba(247,245,240,0.95);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border);
+  height: 56px;
+  display: flex; align-items: center;
+}
+.nav-inner {
+  width: 100%; max-width: 1020px; margin: 0 auto; padding: 0 48px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.nav-brand {
+  font-family: 'Lora', serif; font-size: 1.05rem; font-weight: 600;
+  color: var(--ink); letter-spacing: -0.3px;
+}
+.nav-brand span { color: var(--accent); }
+.nav-links { display: flex; gap: 0; list-style: none; }
+.nav-links a {
+  display: block; padding: 0 14px; height: 56px; line-height: 56px;
+  font-size: 0.83rem; color: var(--ink-light);
+  border-bottom: 2px solid transparent;
+  transition: color 0.15s, border-color 0.15s;
+}
+.nav-links a:hover,
+.nav-links a.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+.nav-tag {
+  font-size: 0.7rem; color: var(--ink-light);
+  border: 1px solid var(--border); border-radius: 20px;
+  padding: 3px 11px; white-space: nowrap;
+}
+
+/* ── Page layout ── */
+#page-wrap { display: none; }
+#page-wrap.ready { display: block; }
+
+/* ── Page sections (SPA routing) ── */
+.page { display: none; }
+.page.active { display: block; }
+
+/* ── Sidebar layout for data page ── */
+.sidebar-layout {
+  display: grid; grid-template-columns: 240px 1fr; gap: 24px;
+}
+.sidebar {
+  background: var(--white); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 20px; align-self: start;
+  position: sticky; top: 72px;
+}
+.sidebar h4 { font-size: 0.82rem; margin-bottom: 16px; }
+.filter-group { margin-bottom: 16px; }
+.filter-group label { margin-bottom: 4px; }
+
+@media (max-width: 760px) {
+  .nav-inner  { padding: 0 20px; }
+  .nav-links  { display: none; }
+  .nav-tag    { display: none; }
+  .sidebar-layout { grid-template-columns: 1fr; }
+  .sidebar { position: static; }
+}

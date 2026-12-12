@@ -1,0 +1,1541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HYBRID — Disaster Intelligence Platform</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --white:    #ffffff;
+      --bg:       #f5f4f1;
+      --surface:  #ffffff;
+      --border:   #e4e1db;
+      --border2:  #ccc9c2;
+      --text:     #18170f;
+      --muted:    #74706a;
+      --faint:    #aaa7a1;
+
+      --blue:     #1a4fd6;
+      --blue-lt:  #e8eefa;
+      --red:      #cc2200;
+      --red-lt:   #fff0ee;
+      --amber:    #c97d10;
+      --amber-lt: #fdf3e0;
+      --green:    #1a8c48;
+      --green-lt: #e6f5ee;
+      --purple:   #6c3fc5;
+
+      --sans:  'DM Sans', sans-serif;
+      --serif: 'DM Serif Display', serif;
+      --mono:  'JetBrains Mono', monospace;
+
+      --radius: 10px;
+      --shadow: 0 1px 3px rgba(0,0,0,0.05), 0 4px 14px rgba(0,0,0,0.06);
+      --shadow-md: 0 2px 8px rgba(0,0,0,0.08), 0 10px 30px rgba(0,0,0,0.09);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ══ ALERT OVERLAY ══════════════════════════════════════ */
+    #alertOverlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: rgba(180,0,0,0.92);
+      backdrop-filter: blur(4px);
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      animation: alertFlash 1s ease-in-out infinite;
+    }
+
+    #alertOverlay.active { display: flex; }
+
+    @keyframes alertFlash {
+      0%, 100% { background: rgba(180,0,0,0.92); }
+      50%       { background: rgba(210,0,0,0.96); }
+    }
+
+    .alert-icon {
+      font-size: 4.5rem;
+      margin-bottom: 12px;
+      animation: shake 0.5s linear infinite;
+    }
+
+    @keyframes shake {
+      0%,100%  { transform: translateX(0); }
+      20%      { transform: translateX(-6px); }
+      40%      { transform: translateX(6px); }
+      60%      { transform: translateX(-4px); }
+      80%      { transform: translateX(4px); }
+    }
+
+    .alert-title {
+      font-family: var(--serif);
+      font-size: 3.2rem;
+      color: #fff;
+      letter-spacing: 2px;
+      margin-bottom: 8px;
+      text-shadow: 0 2px 20px rgba(0,0,0,0.4);
+    }
+
+    .alert-sub {
+      font-family: var(--mono);
+      font-size: 0.9rem;
+      color: rgba(255,255,255,0.85);
+      letter-spacing: 2px;
+      margin-bottom: 28px;
+    }
+
+    .alert-box {
+      background: rgba(255,255,255,0.12);
+      border: 1px solid rgba(255,255,255,0.25);
+      border-radius: 14px;
+      padding: 24px 36px;
+      max-width: 620px;
+      width: 90%;
+      margin-bottom: 28px;
+    }
+
+    .alert-box h3 {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      letter-spacing: 2px;
+      color: rgba(255,255,255,0.6);
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+
+    .alert-msg {
+      font-size: 1rem;
+      color: #fff;
+      line-height: 1.75;
+      text-align: left;
+      white-space: pre-line;
+    }
+
+    .alert-teams {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-bottom: 28px;
+    }
+
+    .team-chip {
+      background: rgba(255,255,255,0.18);
+      border: 1px solid rgba(255,255,255,0.35);
+      border-radius: 20px;
+      padding: 6px 16px;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: #fff;
+      letter-spacing: 0.5px;
+      animation: chipPulse 1.5s ease-in-out infinite;
+    }
+
+    .team-chip:nth-child(2) { animation-delay: 0.2s; }
+    .team-chip:nth-child(3) { animation-delay: 0.4s; }
+    .team-chip:nth-child(4) { animation-delay: 0.6s; }
+
+    @keyframes chipPulse {
+      0%,100% { opacity: 1; }
+      50%      { opacity: 0.6; }
+    }
+
+    .btn-dismiss {
+      padding: 12px 32px;
+      background: #fff;
+      color: var(--red);
+      font-family: var(--sans);
+      font-weight: 700;
+      font-size: 0.9rem;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      letter-spacing: 0.5px;
+      transition: transform 0.15s;
+    }
+
+    .btn-dismiss:hover { transform: scale(1.04); }
+
+    /* ══ BANNER (inline) ══════════════════════════════════ */
+    #alertBanner {
+      display: none;
+      background: var(--red);
+      color: #fff;
+      padding: 12px 32px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      letter-spacing: 1px;
+      position: sticky;
+      top: 64px;
+      z-index: 190;
+      animation: bannerPulse 2s ease-in-out infinite;
+    }
+
+    #alertBanner.active { display: flex; }
+
+    @keyframes bannerPulse {
+      0%,100% { opacity: 1; }
+      50%      { opacity: 0.85; }
+    }
+
+    .banner-left { display: flex; align-items: center; gap: 12px; }
+    .banner-blink { animation: blink 0.8s step-end infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    .btn-banner-dismiss {
+      background: rgba(255,255,255,0.2);
+      border: 1px solid rgba(255,255,255,0.4);
+      color: #fff;
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      padding: 4px 12px;
+      border-radius: 4px;
+      cursor: pointer;
+      letter-spacing: 1px;
+    }
+
+    /* ══ HEADER ══════════════════════════════════════════ */
+    header {
+      background: var(--white);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 200;
+    }
+
+    .header-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 0 32px;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 14px; }
+
+    .brand-icon {
+      width: 38px; height: 38px;
+      background: linear-gradient(135deg, #1a4fd6 0%, #0d35a0 100%);
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 2px 8px rgba(26,79,214,0.35);
+    }
+
+    .brand-icon svg { width: 20px; height: 20px; fill: #fff; }
+
+    .brand-name {
+      font-family: var(--serif);
+      font-size: 1.45rem;
+      color: var(--text);
+      letter-spacing: 1px;
+    }
+
+    .brand-sub {
+      font-family: var(--mono);
+      font-size: 0.6rem;
+      color: var(--faint);
+      letter-spacing: 1.2px;
+      margin-top: 1px;
+    }
+
+    .header-right { display: flex; align-items: center; gap: 16px; }
+
+    .status-chip {
+      display: flex; align-items: center; gap: 7px;
+      border-radius: 20px;
+      padding: 5px 13px;
+      font-family: var(--mono);
+      font-size: 0.63rem;
+      font-weight: 500;
+    }
+
+    .chip-green {
+      background: var(--green-lt);
+      border: 1px solid #b0dcc0;
+      color: var(--green);
+    }
+
+    .chip-red {
+      background: var(--red-lt);
+      border: 1px solid #f5b0a0;
+      color: var(--red);
+    }
+
+    .status-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%,100% { opacity: 1; transform: scale(1); }
+      50%      { opacity: 0.4; transform: scale(0.8); }
+    }
+
+    #clock {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+
+    /* ══ LAYOUT ══════════════════════════════════════════ */
+    .page {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 24px 32px;
+      display: grid;
+      grid-template-columns: 310px 1fr 295px;
+      gap: 18px;
+    }
+
+    /* ══ CARD ════════════════════════════════════════════ */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      box-shadow: var(--shadow);
+      transition: box-shadow 0.2s;
+    }
+
+    .card:hover { box-shadow: var(--shadow-md); }
+
+    .card-title {
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ct-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    hr.divider {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 16px 0;
+    }
+
+    /* ══ SEA LEVEL MONITOR ════════════════════════════════ */
+    .sea-monitor {
+      background: linear-gradient(135deg, #e8f0ff 0%, #f0f6ff 100%);
+      border: 1px solid #c4d4f5;
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+
+    .sea-monitor-title {
+      font-size: 0.65rem;
+      font-weight: 600;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--blue);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sea-gauge-wrap {
+      display: flex;
+      align-items: flex-end;
+      gap: 14px;
+    }
+
+    .sea-gauge {
+      width: 32px;
+      height: 90px;
+      background: #d0dff7;
+      border-radius: 6px;
+      position: relative;
+      overflow: hidden;
+      border: 1px solid #b0c8f0;
+    }
+
+    .sea-gauge-fill {
+      position: absolute;
+      bottom: 0;
+      left: 0; right: 0;
+      background: linear-gradient(180deg, #4d90fe 0%, #1a4fd6 100%);
+      border-radius: 4px;
+      transition: height 1.2s cubic-bezier(0.4,0,0.2,1);
+      height: 30%;
+    }
+
+    .sea-gauge-fill.danger {
+      background: linear-gradient(180deg, #ff6b6b 0%, #cc2200 100%);
+    }
+
+    .sea-stats { flex: 1; }
+
+    .sea-val {
+      font-family: var(--serif);
+      font-size: 2.1rem;
+      color: var(--blue);
+      line-height: 1;
+      transition: color 0.4s;
+    }
+
+    .sea-val.danger { color: var(--red); }
+
+    .sea-unit {
+      font-family: var(--mono);
+      font-size: 0.62rem;
+      color: var(--faint);
+      letter-spacing: 1px;
+      margin-top: 2px;
+    }
+
+    .sea-change {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      margin-top: 8px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      display: inline-block;
+    }
+
+    .sea-change.up   { background: #ffeae8; color: var(--red); }
+    .sea-change.down { background: var(--green-lt); color: var(--green); }
+    .sea-change.flat { background: var(--bg); color: var(--muted); }
+
+    .sea-thresholds {
+      display: flex;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .threshold {
+      flex: 1;
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 8px;
+      text-align: center;
+    }
+
+    .threshold .t-val {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      font-weight: 500;
+    }
+
+    .threshold .t-lbl {
+      font-size: 0.58rem;
+      letter-spacing: 0.5px;
+      color: var(--faint);
+      margin-top: 2px;
+    }
+
+    /* ══ INPUTS ═════════════════════════════════════════ */
+    .field { margin-bottom: 13px; }
+
+    .field label {
+      display: block;
+      font-size: 0.7rem;
+      font-weight: 500;
+      color: var(--muted);
+      margin-bottom: 5px;
+      letter-spacing: 0.3px;
+    }
+
+    .field input, .field select {
+      width: 100%;
+      border: 1px solid var(--border);
+      background: var(--white);
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-family: var(--sans);
+      font-size: 0.86rem;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.18s, box-shadow 0.18s;
+    }
+
+    .field input:focus, .field select:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(26,79,214,0.1);
+    }
+
+    .field input::placeholder { color: var(--faint); }
+
+    .input-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    /* ══ BUTTONS ════════════════════════════════════════ */
+    .btn {
+      width: 100%;
+      display: flex; align-items: center; justify-content: center;
+      gap: 7px;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-family: var(--sans);
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all 0.18s;
+      margin-bottom: 9px;
+    }
+
+    .btn-primary { background: var(--blue); color: #fff; }
+    .btn-primary:hover { background: #1540b0; transform: translateY(-1px); box-shadow: 0 4px 14px rgba(26,79,214,0.3); }
+
+    .btn-red { background: var(--red); color: #fff; }
+    .btn-red:hover { background: #aa1b00; transform: translateY(-1px); box-shadow: 0 4px 14px rgba(204,34,0,0.3); }
+
+    .btn-outline { background: var(--white); color: var(--blue); border: 1px solid #c4d0f0; }
+    .btn-outline:hover { background: var(--blue-lt); }
+
+    .btn-ghost { background: var(--white); color: var(--muted); border: 1px solid var(--border); }
+    .btn-ghost:hover { background: var(--bg); }
+
+    /* ══ RISK DISPLAY ═══════════════════════════════════ */
+    .risk-display { text-align: center; padding: 14px 0 18px; }
+
+    .risk-value {
+      font-family: var(--serif);
+      font-size: 2.8rem;
+      color: var(--faint);
+      transition: color 0.5s;
+      line-height: 1;
+    }
+
+    .risk-caption {
+      font-size: 0.62rem;
+      font-weight: 600;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--faint);
+      margin-top: 5px;
+    }
+
+    .risk-track {
+      height: 7px;
+      background: var(--bg);
+      border-radius: 4px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      margin: 14px 0 18px;
+    }
+
+    .risk-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.8s cubic-bezier(0.4,0,0.2,1), background 0.5s;
+      width: 0%;
+    }
+
+    /* ══ FACTOR ROWS ════════════════════════════════════ */
+    .factor {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .factor:last-child { border-bottom: none; }
+    .factor-name { font-size: 0.7rem; font-weight: 500; color: var(--muted); min-width: 90px; }
+    .factor-val { font-family: var(--mono); font-size: 0.8rem; color: var(--text); flex: 1; text-align: center; }
+
+    .badge {
+      font-family: var(--mono);
+      font-size: 0.57rem;
+      font-weight: 500;
+      letter-spacing: 0.5px;
+      padding: 3px 8px;
+      border-radius: 4px;
+    }
+
+    .badge-ok   { background: var(--green-lt); color: var(--green); border: 1px solid #a8d8c0; }
+    .badge-warn { background: var(--amber-lt); color: var(--amber); border: 1px solid #e8c080; }
+    .badge-crit { background: var(--red-lt);   color: var(--red);   border: 1px solid #f5b0a0; }
+
+    /* ══ CHART ══════════════════════════════════════════ */
+    .chart-wrap { position: relative; height: 195px; margin-top: 18px; }
+
+    /* ══ LOG ════════════════════════════════════════════ */
+    .log-wrap { max-height: 130px; overflow-y: auto; }
+
+    .log-entry {
+      display: flex; gap: 10px;
+      padding: 6px 0;
+      border-bottom: 1px solid var(--border);
+      animation: slidein 0.25s ease;
+    }
+
+    .log-entry:last-child { border-bottom: none; }
+
+    .log-entry.critical .log-msg { color: var(--red); font-weight: 600; }
+    .log-entry.warn .log-msg     { color: var(--amber); }
+
+    @keyframes slidein {
+      from { opacity: 0; transform: translateY(-4px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .log-ts { font-family: var(--mono); font-size: 0.6rem; color: var(--blue); white-space: nowrap; padding-top: 1px; }
+    .log-msg { font-size: 0.7rem; color: var(--muted); flex: 1; }
+
+    /* ══ AI PANEL ═══════════════════════════════════════ */
+    .ai-panel { display: flex; flex-direction: column; gap: 14px; }
+
+    .ai-output {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      font-size: 0.78rem;
+      line-height: 1.85;
+      color: var(--muted);
+      min-height: 180px;
+      max-height: 300px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      flex: 1;
+    }
+
+    .evacuation-panel {
+      background: var(--red-lt);
+      border: 1px solid #f5b0a0;
+      border-radius: 8px;
+      padding: 14px;
+      display: none;
+    }
+
+    .evacuation-panel.active { display: block; }
+
+    .evac-title {
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--red);
+      font-weight: 600;
+      margin-bottom: 10px;
+      display: flex; align-items: center; gap: 6px;
+    }
+
+    .evac-route {
+      display: flex; align-items: center; gap: 10px;
+      padding: 7px 0;
+      border-bottom: 1px solid #f5c0b0;
+      font-size: 0.78rem;
+      color: #8a1800;
+    }
+
+    .evac-route:last-child { border-bottom: none; }
+
+    .evac-route .zone {
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      background: var(--red);
+      color: #fff;
+      padding: 2px 7px;
+      border-radius: 3px;
+      white-space: nowrap;
+    }
+
+    /* ══ MAP ════════════════════════════════════════════ */
+    .map-card {
+      grid-column: 1 / -1;
+      padding: 0;
+      overflow: hidden;
+    }
+
+    .map-header {
+      padding: 16px 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .map-tabs {
+      display: flex;
+      gap: 8px;
+    }
+
+    .map-tab {
+      padding: 5px 14px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--white);
+      color: var(--muted);
+      transition: all 0.15s;
+    }
+
+    .map-tab.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+
+    .map-tab:hover:not(.active) { background: var(--bg); }
+
+    #mapContainer { position: relative; }
+
+    #mapContainer iframe {
+      width: 100%;
+      height: 340px;
+      border: none;
+      display: block;
+    }
+
+    .map-overlay-badge {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      background: rgba(255,255,255,0.92);
+      backdrop-filter: blur(6px);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    /* ══ WEATHER GRID ═══════════════════════════════════ */
+    .wx-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+      margin: 12px 0 0;
+    }
+
+    .wx-tile {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 11px;
+      text-align: center;
+    }
+
+    .wx-tile .val { font-family: var(--serif); font-size: 1.65rem; color: var(--blue); line-height: 1; }
+    .wx-tile .lbl { font-size: 0.58rem; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: var(--faint); margin-top: 4px; }
+
+    /* ══ NOTICE ════════════════════════════════════════ */
+    .notice {
+      background: var(--amber-lt);
+      border: 1px solid #e8c880;
+      border-radius: 8px;
+      padding: 10px 13px;
+      font-size: 0.7rem;
+      color: var(--amber);
+      line-height: 1.65;
+      margin-top: 4px;
+    }
+
+    .notice code {
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      background: rgba(201,125,16,0.12);
+      padding: 1px 5px;
+      border-radius: 3px;
+    }
+
+    /* ══ SCROLLBAR ══════════════════════════════════════ */
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 10px; }
+
+    /* ══ RESPONSIVE ════════════════════════════════════ */
+    @media (max-width: 1100px) {
+      .page { grid-template-columns: 300px 1fr; }
+      .ai-panel-col { grid-column: 1 / -1; }
+    }
+
+    @media (max-width: 720px) {
+      .page { grid-template-columns: 1fr; padding: 14px; }
+      .header-inner { padding: 0 16px; }
+      #clock { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════ FULL-SCREEN ALERT OVERLAY ══════════════ -->
+<div id="alertOverlay">
+  <div class="alert-icon">🚨</div>
+  <div class="alert-title">RED ALERT — EVACUATE NOW</div>
+  <div class="alert-sub" id="alertSubtitle">CRITICAL SEA LEVEL RISE DETECTED</div>
+
+  <div class="alert-box">
+    <h3>📢 Emergency Message to All Teams</h3>
+    <div class="alert-msg" id="alertMessage"></div>
+  </div>
+
+  <div class="alert-teams">
+    <div class="team-chip">🚒 Rescue Team Alpha</div>
+    <div class="team-chip">🏥 Medical Unit Bravo</div>
+    <div class="team-chip">🚓 Police Task Force</div>
+    <div class="team-chip">🚁 Air Response Unit</div>
+    <div class="team-chip">⛽ Logistics Corps</div>
+  </div>
+
+  <button class="btn-dismiss" onclick="dismissOverlay()">✓ Acknowledge Alert &amp; Continue Monitoring</button>
+</div>
+
+<!-- ══════════════ STICKY ALERT BANNER ══════════════════ -->
+<div id="alertBanner">
+  <div class="banner-left">
+    <span class="banner-blink">🔴</span>
+    <span id="bannerText">RED ALERT ACTIVE — Critical sea level rise detected. Evacuation in progress.</span>
+  </div>
+  <button class="btn-banner-dismiss" onclick="dismissBanner()">DISMISS</button>
+</div>
+
+<!-- ══════════════ HEADER ════════════════════════════════ -->
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 2L3 6v6c0 5.5 3.8 10.7 9 12 5.2-1.3 9-6.5 9-12V6L12 2zm0 4l5 2.2V12c0 3.4-2.3 6.6-5 7.9-2.7-1.3-5-4.5-5-7.9V8.2L12 6z"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-name">Hybrid</div>
+        <div class="brand-sub">Disaster Intelligence Platform</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="status-chip chip-green" id="systemChip">
+        <span class="status-dot" id="systemDot" style="background:var(--green);"></span>
+        <span id="systemStatus">System Online</span>
+      </div>
+      <span id="clock"></span>
+    </div>
+  </div>
+</header>
+
+<!-- ══════════════ MAIN GRID ════════════════════════════ -->
+<div class="page">
+
+  <!-- ── LEFT: Data Input ── -->
+  <div class="card">
+    <div class="card-title"><span class="ct-dot" style="background:var(--blue);"></span>Data Ingestion</div>
+
+    <div class="field">
+      <label>City / Location</label>
+      <input type="text" id="city" placeholder="e.g. Mumbai, Chennai, Kolkata">
+    </div>
+    <button class="btn btn-primary" onclick="fetchWeather()">
+      <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+      Fetch Live Weather
+    </button>
+
+    <div class="wx-grid" id="weatherGrid" style="display:none;">
+      <div class="wx-tile"><div class="val" id="wHum">--</div><div class="lbl">Humidity %</div></div>
+      <div class="wx-tile"><div class="val" id="wWind">--</div><div class="lbl">Wind km/h</div></div>
+      <div class="wx-tile"><div class="val" id="wTemp">--</div><div class="lbl">Temp °C</div></div>
+      <div class="wx-tile"><div class="val" id="wRain">--</div><div class="lbl">Rain mm/h</div></div>
+    </div>
+
+    <hr class="divider">
+
+    <!-- SEA LEVEL MONITOR -->
+    <div class="sea-monitor">
+      <div class="sea-monitor-title">
+        <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M2 12s3-3 7-3 7 3 7 3 3-3 7-3"/><path d="M2 18s3-3 7-3 7 3 7 3 3-3 7-3"/></svg>
+        Sea Level Monitor
+      </div>
+      <div class="sea-gauge-wrap">
+        <div class="sea-gauge">
+          <div class="sea-gauge-fill" id="seaGaugeFill"></div>
+        </div>
+        <div class="sea-stats">
+          <div class="sea-val" id="seaLevelVal">0.0</div>
+          <div class="sea-unit">METRES ABOVE BASELINE</div>
+          <div class="sea-change flat" id="seaChange">± 0.00 m / hr</div>
+        </div>
+      </div>
+      <div class="sea-thresholds">
+        <div class="threshold">
+          <div class="t-val" style="color:var(--amber);">0.5 m</div>
+          <div class="t-lbl">Watch</div>
+        </div>
+        <div class="threshold">
+          <div class="t-val" style="color:var(--red);">1.0 m</div>
+          <div class="t-lbl">Warning</div>
+        </div>
+        <div class="threshold">
+          <div class="t-val" style="color:#800000;">2.0 m</div>
+          <div class="t-lbl">Critical</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card-title" style="margin-bottom:14px;"><span class="ct-dot" style="background:var(--amber);"></span>Manual Override</div>
+
+    <div class="field">
+      <label>Sea Level Rise (m above baseline)</label>
+      <input type="number" id="seaLevel" placeholder="0.0" step="0.1" min="0" oninput="onSeaLevelChange(this.value)">
+    </div>
+
+    <div class="input-row">
+      <div class="field" style="margin-bottom:0;">
+        <label>Rainfall (mm)</label>
+        <input type="number" id="rainfall" placeholder="0–500">
+      </div>
+      <div class="field" style="margin-bottom:0;">
+        <label>River Level (m)</label>
+        <input type="number" id="river" placeholder="0–20">
+      </div>
+    </div>
+    <br>
+    <div class="input-row">
+      <div class="field" style="margin-bottom:0;">
+        <label>Wind Speed (km/h)</label>
+        <input type="number" id="wind" placeholder="0–200">
+      </div>
+      <div class="field" style="margin-bottom:0;">
+        <label>Humidity (%)</label>
+        <input type="number" id="humidity" placeholder="0–100">
+      </div>
+    </div>
+
+    <br>
+    <button class="btn btn-primary" onclick="predictDisaster()">
+      <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+      Run Full Prediction
+    </button>
+    <button class="btn btn-red" onclick="runAIAnalysis()">
+      <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+      AI Deep Analysis
+    </button>
+    <button class="btn btn-ghost" onclick="simulateAlert()">
+      <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+      Simulate Red Alert
+    </button>
+
+    <div class="notice">
+      ⚠ Add API keys in the &lt;script&gt; block:<br>
+      <code>WEATHER_API_KEY</code> → OpenWeatherMap<br>
+      <code>ANTHROPIC_API_KEY</code> → Anthropic Console
+    </div>
+  </div>
+
+  <!-- ── CENTER: Risk & Charts ── -->
+  <div class="card" style="display:flex; flex-direction:column;">
+    <div class="card-title"><span class="ct-dot" style="background:var(--red);"></span>Risk Assessment</div>
+
+    <div class="risk-display">
+      <div class="risk-value" id="riskLabel">— —</div>
+      <div class="risk-caption">Composite Risk Index</div>
+    </div>
+
+    <div class="risk-track">
+      <div class="risk-fill" id="riskBar"></div>
+    </div>
+
+    <div>
+      <div class="factor">
+        <span class="factor-name">Sea Level</span>
+        <span class="factor-val" id="fr_sea">—</span>
+        <span class="badge" id="fb_sea">—</span>
+      </div>
+      <div class="factor">
+        <span class="factor-name">Rainfall</span>
+        <span class="factor-val" id="fr_rain">—</span>
+        <span class="badge" id="fb_rain">—</span>
+      </div>
+      <div class="factor">
+        <span class="factor-name">River Level</span>
+        <span class="factor-val" id="fr_river">—</span>
+        <span class="badge" id="fb_river">—</span>
+      </div>
+      <div class="factor">
+        <span class="factor-name">Wind Speed</span>
+        <span class="factor-val" id="fr_wind">—</span>
+        <span class="badge" id="fb_wind">—</span>
+      </div>
+      <div class="factor">
+        <span class="factor-name">Humidity</span>
+        <span class="factor-val" id="fr_hum">—</span>
+        <span class="badge" id="fb_hum">—</span>
+      </div>
+    </div>
+
+    <div class="chart-wrap">
+      <canvas id="riskChart"></canvas>
+    </div>
+
+    <hr class="divider" style="margin-top:auto;">
+    <div class="card-title" style="margin-bottom:10px;"><span class="ct-dot" style="background:var(--faint);"></span>Event Log</div>
+    <div class="log-wrap" id="logContainer"></div>
+  </div>
+
+  <!-- ── RIGHT: AI + Evacuation ── -->
+  <div class="card ai-panel">
+    <div class="card-title"><span class="ct-dot" style="background:var(--purple);"></span>AI Intelligence</div>
+
+    <div class="ai-output" id="aiOutput">Awaiting prediction run…
+
+Enter environmental data on the left, then click <strong>Run Full Prediction</strong>.
+
+Use <strong>AI Deep Analysis</strong> to get an expert threat assessment with evacuation priorities and team deployment guidance.
+
+Sea level values above 0.5 m will trigger watch alerts. Above 1.0 m triggers a Red Alert evacuation order automatically.</div>
+
+    <!-- Evacuation Orders Panel -->
+    <div class="evacuation-panel" id="evacuationPanel">
+      <div class="evac-title">
+        <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+        Evacuation Orders Active
+      </div>
+      <div class="evac-route"><span class="zone">ZONE A</span> Coastal settlements — Immediate evacuation</div>
+      <div class="evac-route"><span class="zone">ZONE B</span> Low-lying areas — Evacuate within 30 min</div>
+      <div class="evac-route"><span class="zone">ZONE C</span> Riverbank communities — Move to high ground</div>
+      <div class="evac-route"><span class="zone">ZONE D</span> Flood plains — Shelter-in-place or evacuate</div>
+    </div>
+
+    <div style="margin-top:auto;">
+      <div class="field">
+        <label>Custom Query to AI</label>
+        <input type="text" id="customQuery" placeholder="e.g. Which shelters to activate?">
+      </div>
+      <button class="btn btn-outline" onclick="runCustomQuery()">
+        <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M22 2L11 13M22 2L15 22l-4-9-9-4 20-7z"/></svg>
+        Send to AI
+      </button>
+    </div>
+  </div>
+
+  <!-- ── BOTTOM: Satellite Map ── -->
+  <div class="card map-card">
+    <div class="map-header">
+      <div class="card-title" style="margin-bottom:0;"><span class="ct-dot"></span>Live Satellite &amp; Weather Map</div>
+      <div class="map-tabs">
+        <button class="map-tab active" onclick="switchMap('windy')">🌊 Windy Satellite</button>
+        <button class="map-tab" onclick="switchMap('google')">🗺 Google Maps</button>
+        <button class="map-tab" onclick="switchMap('rain')">🌧 Rainfall Radar</button>
+      </div>
+    </div>
+    <div id="mapContainer">
+      <iframe
+        id="mapFrame"
+        src="https://embed.windy.com/embed2.html?lat=20.5&lon=78.9&detailLat=20.5&detailLon=78.9&width=650&height=340&zoom=5&level=surface&overlay=wind&product=ecmwf&menu=&message=true&marker=&calendar=now&pressure=&type=map&location=coordinates&detail=&metricWind=km%2Fh&metricTemp=%C2%B0C&radarRange=-1"
+        allowfullscreen
+        loading="lazy">
+      </iframe>
+      <div class="map-overlay-badge" id="mapBadge">
+        🛰 Live · Windy ECMWF
+      </div>
+    </div>
+  </div>
+
+</div><!-- /page -->
+
+<script>
+  // ══════════════════════════════════════════════════
+  // 🔑  API KEYS — Replace with your own keys
+  // ══════════════════════════════════════════════════
+  const WEATHER_API_KEY   = 'YOUR_OPENWEATHER_API_KEY';
+  const ANTHROPIC_API_KEY = 'YOUR_ANTHROPIC_API_KEY';
+  // ══════════════════════════════════════════════════
+
+  // ── STATE ───────────────────────────────────────
+  let lastState       = null;
+  let prevSeaLevel    = 0;
+  let alertActive     = false;
+  let seaLevelHistory = [0, 0, 0, 0, 0];
+
+  // ── CLOCK ───────────────────────────────────────
+  (function tick() {
+    const d = new Date();
+    const p = n => String(n).padStart(2, '0');
+    document.getElementById('clock').textContent =
+      `${p(d.getDate())} ${d.toLocaleString('en',{month:'short'})} ${d.getFullYear()}  ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())} UTC`;
+    setTimeout(tick, 1000);
+  })();
+
+  // ── LOG ─────────────────────────────────────────
+  function log(msg, level = '') {
+    const c  = document.getElementById('logContainer');
+    const ts = new Date().toTimeString().slice(0, 8);
+    const el = document.createElement('div');
+    el.className = 'log-entry ' + level;
+    el.innerHTML = `<span class="log-ts">${ts}</span><span class="log-msg">${msg}</span>`;
+    c.prepend(el);
+  }
+
+  // ── MAP SWITCHING ────────────────────────────────
+  function switchMap(type) {
+    document.querySelectorAll('.map-tab').forEach(t => t.classList.remove('active'));
+    event.target.classList.add('active');
+    const frame = document.getElementById('mapFrame');
+    const badge = document.getElementById('mapBadge');
+    const city  = document.getElementById('city').value.trim() || 'India';
+
+    if (type === 'windy') {
+      frame.src = `https://embed.windy.com/embed2.html?lat=20.5&lon=78.9&detailLat=20.5&detailLon=78.9&width=650&height=340&zoom=5&level=surface&overlay=wind&product=ecmwf&menu=&message=true&marker=&calendar=now&pressure=&type=map&location=coordinates&detail=&metricWind=km%2Fh&metricTemp=%C2%B0C&radarRange=-1`;
+      badge.textContent = '🛰 Live · Windy ECMWF';
+    } else if (type === 'google') {
+      frame.src = `https://maps.google.com/maps?q=${encodeURIComponent(city)}&t=k&z=6&ie=UTF8&iwloc=&output=embed`;
+      badge.textContent = '🗺 Google Satellite';
+    } else if (type === 'rain') {
+      frame.src = `https://embed.windy.com/embed2.html?lat=20.5&lon=78.9&detailLat=20.5&detailLon=78.9&width=650&height=340&zoom=5&level=surface&overlay=rain&product=ecmwf&menu=&message=true&marker=&calendar=now&pressure=&type=map&location=coordinates&detail=&metricWind=km%2Fh&metricTemp=%C2%B0C&radarRange=-1`;
+      badge.textContent = '🌧 Live Rainfall Radar';
+    }
+    log(`Map view switched to: ${type}`);
+  }
+
+  // ── SEA LEVEL UI ─────────────────────────────────
+  function onSeaLevelChange(val) {
+    const level = parseFloat(val) || 0;
+    updateSeaLevelUI(level);
+    checkSeaLevelAlert(level);
+  }
+
+  function updateSeaLevelUI(level) {
+    const change   = level - prevSeaLevel;
+    const pct      = Math.min(100, (level / 3) * 100);
+    const fill     = document.getElementById('seaGaugeFill');
+    const valEl    = document.getElementById('seaLevelVal');
+    const changeEl = document.getElementById('seaChange');
+
+    fill.style.height = pct + '%';
+    valEl.textContent = level.toFixed(1);
+
+    fill.className  = 'sea-gauge-fill' + (level >= 1.0 ? ' danger' : '');
+    valEl.className = 'sea-val'        + (level >= 1.0 ? ' danger' : '');
+
+    if (Math.abs(change) < 0.01) {
+      changeEl.textContent = '± 0.00 m / reading';
+      changeEl.className   = 'sea-change flat';
+    } else if (change > 0) {
+      changeEl.textContent = `▲ +${change.toFixed(2)} m / reading`;
+      changeEl.className   = 'sea-change up';
+    } else {
+      changeEl.textContent = `▼ ${change.toFixed(2)} m / reading`;
+      changeEl.className   = 'sea-change down';
+    }
+
+    prevSeaLevel = level;
+    seaLevelHistory.push(level);
+    seaLevelHistory.shift();
+  }
+
+  // ── SEA LEVEL ALERT CHECK ─────────────────────────
+  function checkSeaLevelAlert(level) {
+    if (level >= 1.0) {
+      triggerRedAlert(level);
+    } else if (level >= 0.5) {
+      triggerWatchAlert(level);
+    } else {
+      clearAlert();
+    }
+  }
+
+  function triggerWatchAlert(level) {
+    const chip = document.getElementById('systemChip');
+    const dot  = document.getElementById('systemDot');
+    const text = document.getElementById('systemStatus');
+    chip.className = 'status-chip chip-red';
+    dot.style.background  = 'var(--amber)';
+    text.textContent = '⚠ Sea Level Watch';
+    log(`⚠ WATCH: Sea level ${level.toFixed(1)}m — approaching critical threshold`, 'warn');
+  }
+
+  function triggerRedAlert(level) {
+    if (alertActive) return;
+    alertActive = true;
+
+    // Determine threat type
+    let threat = 'FLOOD';
+    const wind = parseFloat(document.getElementById('wind').value) || 0;
+    const rain = parseFloat(document.getElementById('rainfall').value) || 0;
+    if (level >= 2.0 && wind > 60) threat = 'TSUNAMI / STORM SURGE';
+    else if (level >= 1.5)         threat = 'SEVERE FLOODING / POTENTIAL TSUNAMI';
+    else if (rain > 100)           threat = 'FLASH FLOOD';
+
+    const location = document.getElementById('city').value.trim() || 'monitored area';
+
+    const msg = `⚠ CRITICAL ALERT — ${threat} DETECTED\n\nLocation: ${location.toUpperCase()}\nSea Level: ${level.toFixed(2)} m above baseline\nThreat Level: CRITICAL\nTime: ${new Date().toUTCString()}\n\n📋 IMMEDIATE ORDERS:\n• All coastal and low-lying zones — BEGIN EVACUATION NOW\n• Alert Team Alpha: Deploy rescue boats to Zone A\n• Medical Unit Bravo: Set up field hospital at High Ground Shelter 1\n• Police Task Force: Enforce evacuation corridors, block flood-risk roads\n• Air Response Unit: Prepare helicopter rescue for stranded persons\n• Logistics Corps: Move emergency supplies to elevated shelters\n\n🏃 EVACUATION ROUTES:\n• Zone A → National Highway 8 northbound to Camp Shelter\n• Zone B → State Road 14 to District Relief Centre\n• All teams report to Emergency Control Room every 15 minutes`;
+
+    // Update overlay
+    document.getElementById('alertSubtitle').textContent = `${threat} — SEA LEVEL: ${level.toFixed(2)} m`;
+    document.getElementById('alertMessage').textContent  = msg;
+    document.getElementById('alertOverlay').classList.add('active');
+
+    // Update banner
+    document.getElementById('bannerText').textContent = `🔴 RED ALERT — ${threat} at ${location}. Sea Level: ${level.toFixed(2)} m. Evacuation in progress.`;
+    document.getElementById('alertBanner').classList.add('active');
+
+    // Update system chip
+    const chip = document.getElementById('systemChip');
+    chip.className = 'status-chip chip-red';
+    document.getElementById('systemDot').style.background = 'var(--red)';
+    document.getElementById('systemStatus').textContent = '🚨 RED ALERT ACTIVE';
+
+    // Show evacuation panel
+    document.getElementById('evacuationPanel').classList.add('active');
+
+    log(`🚨 RED ALERT TRIGGERED — ${threat}. Sea Level: ${level.toFixed(2)} m. Evacuation orders issued.`, 'critical');
+
+    // Play alert sound via Web Audio API
+    playAlertSound();
+  }
+
+  function clearAlert() {
+    alertActive = false;
+    const chip = document.getElementById('systemChip');
+    chip.className = 'status-chip chip-green';
+    document.getElementById('systemDot').style.background = 'var(--green)';
+    document.getElementById('systemStatus').textContent = 'System Online';
+    document.getElementById('evacuationPanel').classList.remove('active');
+  }
+
+  function dismissOverlay() {
+    document.getElementById('alertOverlay').classList.remove('active');
+    log('Alert overlay acknowledged by operator');
+  }
+
+  function dismissBanner() {
+    document.getElementById('alertBanner').classList.remove('active');
+  }
+
+  function simulateAlert() {
+    document.getElementById('seaLevel').value = 1.8;
+    updateSeaLevelUI(1.8);
+    checkSeaLevelAlert(1.8);
+    log('Simulation: Sea level set to 1.8 m — Alert triggered', 'critical');
+  }
+
+  // ── ALERT SOUND ──────────────────────────────────
+  function playAlertSound() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const beepSequence = [880, 0, 880, 0, 880];
+      let time = ctx.currentTime;
+      beepSequence.forEach((freq, i) => {
+        if (freq === 0) { time += 0.1; return; }
+        const osc  = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.frequency.value = freq;
+        osc.type = 'square';
+        gain.gain.setValueAtTime(0.2, time);
+        gain.gain.exponentialRampToValueAtTime(0.001, time + 0.3);
+        osc.start(time);
+        osc.stop(time + 0.3);
+        time += 0.4;
+      });
+    } catch(e) { /* silent fail if audio not available */ }
+  }
+
+  // ── WEATHER FETCH ─────────────────────────────────
+  async function fetchWeather() {
+    const city = document.getElementById('city').value.trim();
+    if (!city) { alert('Please enter a city name.'); return; }
+
+    if (WEATHER_API_KEY === 'YOUR_OPENWEATHER_API_KEY') {
+      document.getElementById('humidity').value = 82;
+      document.getElementById('wind').value     = 48;
+      document.getElementById('rainfall').value = 55;
+      showWeatherGrid(82, 48, 29, 55);
+      // Update windy map to city approximation
+      updateWindyMapCity(city);
+      log(`[Demo] Mock weather loaded for "${city}"`);
+      return;
+    }
+
+    try {
+      const res  = await fetch(`https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(city)}&units=metric&appid=${WEATHER_API_KEY}`);
+      const data = await res.json();
+      if (data.cod !== 200) { alert('City not found. Please try another name.'); return; }
+
+      const hum  = data.main.humidity;
+      const wind = Math.round(data.wind.speed * 3.6);
+      const temp = Math.round(data.main.temp);
+      const rain = data.rain?.['1h'] ?? 0;
+
+      document.getElementById('humidity').value = hum;
+      document.getElementById('wind').value     = wind;
+      document.getElementById('rainfall').value = rain;
+      showWeatherGrid(hum, wind, temp, rain);
+
+      const lat = data.coord.lat;
+      const lon = data.coord.lon;
+
+      // Update maps
+      document.getElementById('mapFrame').src =
+        `https://embed.windy.com/embed2.html?lat=${lat}&lon=${lon}&detailLat=${lat}&detailLon=${lon}&width=650&height=340&zoom=8&level=surface&overlay=wind&product=ecmwf&menu=&message=true&marker=&calendar=now&pressure=&type=map&location=coordinates&detail=&metricWind=km%2Fh&metricTemp=%C2%B0C&radarRange=-1`;
+      document.getElementById('mapBadge').textContent = `🛰 Live · ${data.name}`;
+
+      log(`✓ Live weather: ${data.name}, ${data.sys.country} — Wind ${wind}km/h, Humidity ${hum}%, Rain ${rain}mm`);
+    } catch(e) {
+      log('Error: Weather fetch failed — ' + e.message);
+    }
+  }
+
+  function updateWindyMapCity(cityName) {
+    // Approximate coordinates for common Indian cities
+    const coords = {
+      'mumbai': [19.07, 72.87], 'delhi': [28.61, 77.21], 'chennai': [13.08, 80.27],
+      'kolkata': [22.57, 88.36], 'bangalore': [12.97, 77.59], 'hyderabad': [17.38, 78.48],
+      'pune': [18.52, 73.85], 'ahmedabad': [23.02, 72.57], 'surat': [21.17, 72.83],
+      'vadodara': [22.31, 73.18], 'jaipur': [26.91, 75.79], 'kochi': [9.93, 76.26],
+    };
+    const key = cityName.toLowerCase();
+    const c   = coords[key] || [20.5, 78.9];
+    document.getElementById('mapFrame').src =
+      `https://embed.windy.com/embed2.html?lat=${c[0]}&lon=${c[1]}&detailLat=${c[0]}&detailLon=${c[1]}&width=650&height=340&zoom=8&level=surface&overlay=wind&product=ecmwf&menu=&message=true&marker=&calendar=now&pressure=&type=map&location=coordinates&detail=&metricWind=km%2Fh&metricTemp=%C2%B0C&radarRange=-1`;
+    document.getElementById('mapBadge').textContent = `🛰 Live · ${cityName}`;
+  }
+
+  function showWeatherGrid(hum, wind, temp, rain) {
+    document.getElementById('wHum').textContent  = hum;
+    document.getElementById('wWind').textContent = wind;
+    document.getElementById('wTemp').textContent = temp;
+    document.getElementById('wRain').textContent = rain;
+    document.getElementById('weatherGrid').style.display = 'grid';
+  }
+
+  // ── PREDICTION ────────────────────────────────────
+  function predictDisaster() {
+    const seaLevel = parseFloat(document.getElementById('seaLevel').value)  || 0;
+    const rainfall = parseFloat(document.getElementById('rainfall').value)  || 0;
+    const river    = parseFloat(document.getElementById('river').value)     || 0;
+    const wind     = parseFloat(document.getElementById('wind').value)      || 0;
+    const humidity = parseFloat(document.getElementById('humidity').value)  || 0;
+
+    // Scoring
+    const seaScore  = seaLevel >= 2.0 ? 4 : seaLevel >= 1.0 ? 3 : seaLevel >= 0.5 ? 2 : seaLevel > 0 ? 1 : 0;
+    const rainScore = rainfall > 200 ? 3 : rainfall > 100 ? 2 : rainfall > 50 ? 1 : 0;
+    const rivScore  = river    > 8   ? 3 : river    > 5   ? 2 : river    > 2  ? 1 : 0;
+    const windScore = wind     > 100 ? 3 : wind     > 60  ? 2 : wind     > 30 ? 1 : 0;
+    const humScore  = humidity > 90  ? 2 : humidity > 75  ? 1 : 0;
+    const score     = seaScore + rainScore + rivScore + windScore + humScore;
+    const maxScore  = 15;
+    const pct       = Math.min(100, Math.round((score / maxScore) * 100));
+
+    let level, color, fillColor;
+    if      (score >= 9) { level = 'Critical'; color = 'var(--red)';   fillColor = '#cc2200'; }
+    else if (score >= 5) { level = 'High';     color = 'var(--amber)'; fillColor = '#c97d10'; }
+    else if (score >= 2) { level = 'Moderate'; color = 'var(--blue)';  fillColor = '#1a4fd6'; }
+    else                 { level = 'Low';      color = 'var(--green)'; fillColor = '#1a8c48'; }
+
+    const label = document.getElementById('riskLabel');
+    label.textContent = level;
+    label.style.color = color;
+
+    const bar = document.getElementById('riskBar');
+    bar.style.width      = pct + '%';
+    bar.style.background = fillColor;
+
+    setBadge('fr_sea',   'fb_sea',   `${seaLevel.toFixed(1)} m`, seaLevel >= 0.5);
+    setBadge('fr_rain',  'fb_rain',  `${rainfall} mm`,           rainfall > 100);
+    setBadge('fr_river', 'fb_river', `${river} m`,               river > 5);
+    setBadge('fr_wind',  'fb_wind',  `${wind} km/h`,             wind > 60);
+    setBadge('fr_hum',   'fb_hum',   `${humidity}%`,             humidity > 80);
+
+    // Critical badge for sea level
+    if (seaLevel >= 1.0) {
+      const b = document.getElementById('fb_sea');
+      b.textContent  = 'ALERT';
+      b.className    = 'badge badge-crit';
+    }
+
+    updateChart(seaScore, rainScore, rivScore, windScore, humScore);
+
+    lastState = { seaLevel, rainfall, river, wind, humidity, level, score, pct };
+    log(`Prediction: ${level} (score ${score}/${maxScore}, ${pct}%)`, score >= 9 ? 'critical' : score >= 5 ? 'warn' : '');
+
+    // Auto-check sea level
+    updateSeaLevelUI(seaLevel);
+    checkSeaLevelAlert(seaLevel);
+  }
+
+  function setBadge(valId, badgeId, text, isHigh) {
+    document.getElementById(valId).textContent = text;
+    const b = document.getElementById(badgeId);
+    b.textContent = isHigh ? 'Risk' : 'OK';
+    b.className   = 'badge ' + (isHigh ? 'badge-crit' : 'badge-ok');
+  }
+
+  // ── CHART ─────────────────────────────────────────
+  const ctx       = document.getElementById('riskChart').getContext('2d');
+  const riskChart = new Chart(ctx, {
+    type: 'radar',
+    data: {
+      labels: ['Sea Level', 'Rainfall', 'River', 'Wind', 'Humidity'],
+      datasets: [{
+        label: 'Risk Factors',
+        data: [0, 0, 0, 0, 0],
+        backgroundColor: 'rgba(26,79,214,0.07)',
+        borderColor: '#1a4fd6',
+        borderWidth: 2,
+        pointBackgroundColor: '#1a4fd6',
+        pointRadius: 4,
+        pointHoverRadius: 6,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 600, easing: 'easeInOutQuart' },
+      scales: {
+        r: {
+          beginAtZero: true,
+          max: 4,
+          ticks: { display: false },
+          grid: { color: '#e4e1db' },
+          angleLines: { color: '#e4e1db' },
+          pointLabels: {
+            color: '#74706a',
+            font: { family: 'DM Sans', size: 10, weight: '500' }
+          }
+        }
+      },
+      plugins: { legend: { display: false } }
+    }
+  });
+
+  function updateChart(s, r, rv, w, h) {
+    riskChart.data.datasets[0].data = [s, r, rv, w, h];
+    riskChart.data.datasets[0].backgroundColor = s >= 3 ? 'rgba(204,34,0,0.08)' : 'rgba(26,79,214,0.07)';
+    riskChart.data.datasets[0].borderColor      = s >= 3 ? '#cc2200' : '#1a4fd6';
+    riskChart.data.datasets[0].pointBackgroundColor = s >= 3 ? '#cc2200' : '#1a4fd6';
+    riskChart.update();
+  }
+
+  // ── AI ANALYSIS ───────────────────────────────────
+  async function runAIAnalysis() {
+    if (!lastState) { alert('Please run a prediction first.'); return; }
+
+    const prompt = `You are a senior disaster risk analyst for a national emergency management system called HYBRID. Analyze the following real-time environmental data and produce a structured disaster intelligence report.
+
+Environmental Data:
+- Sea Level Rise: ${lastState.seaLevel} m above baseline
+- Rainfall: ${lastState.rainfall} mm
+- River Level: ${lastState.river} m
+- Wind Speed: ${lastState.wind} km/h
+- Humidity: ${lastState.humidity}%
+- Composite Risk: ${lastState.level} (${lastState.pct}% of max score)
+- Location: ${document.getElementById('city').value || 'Unknown'}
+
+Provide a concise but expert report covering:
+1. PRIMARY THREAT: What disaster type is most likely (flood, tsunami, storm surge, cyclone, etc.)
+2. IMMEDIATE RISK ASSESSMENT: What is happening right now
+3. TEAM DEPLOYMENT ORDERS (specific instructions for Rescue Alpha, Medical Bravo, Police, Air Unit, Logistics)
+4. EVACUATION PRIORITY ZONES (which areas, in what order, using what routes)
+5. RESOURCE PRIORITIES (what to pre-position and where)
+6. TIME WINDOW: How many hours before situation may worsen
+
+${lastState.seaLevel >= 1.0 ? '⚠ CRITICAL: Sea level is at RED ALERT threshold. Evacuation orders have been automatically issued.' : ''}
+
+Keep under 400 words. Use a direct, urgent, professional emergency management tone. Use clear section headers.`;
+
+    await callClaude(prompt);
+  }
+
+  async function runCustomQuery() {
+    const q = document.getElementById('customQuery').value.trim();
+    if (!q) { alert('Please enter a query.'); return; }
+    const ctx2 = lastState
+      ? `Current conditions — Sea Level: ${lastState.seaLevel}m, Rainfall: ${lastState.rainfall}mm, River: ${lastState.river}m, Wind: ${lastState.wind}km/h, Humidity: ${lastState.humidity}%, Risk: ${lastState.level}.`
+      : 'No prediction data yet.';
+    await callClaude(`You are an expert disaster management AI for the HYBRID platform. ${ctx2}\n\nUser query: ${q}`);
+  }
+
+  async function callClaude(prompt) {
+    const output = document.getElementById('aiOutput');
+
+    if (ANTHROPIC_API_KEY === 'YOUR_ANTHROPIC_API_KEY') {
+      output.innerHTML = `<span style="color:var(--amber);font-weight:600;">⚠ Demo Mode — No API Key</span>
+
+To enable live AI analysis, open this file in a text editor and replace YOUR_ANTHROPIC_API_KEY with your key from console.anthropic.com
+
+Example AI response for a Critical sea level event:
+
+PRIMARY THREAT: Storm Surge / Coastal Flooding
+Immediate sea level rise of 1.8m detected — high probability of inundation within 2–4 hours.
+
+TEAM ORDERS:
+• Rescue Alpha → Deploy boats to Zone A coastal settlements immediately
+• Medical Bravo → Activate field hospital at Shelter Point 3 (High Ground)
+• Police → Block NH-8 southbound, enforce evacuation corridors
+• Air Unit → Standby helicopter rescue, scan Zone B for stranded persons
+• Logistics → Move 3-day emergency supplies to elevated shelters NOW
+
+EVACUATION ZONES (Priority Order):
+Zone A → Immediate (0–15 min)
+Zone B → Urgent (15–30 min)
+Zone C → Standard (30–60 min)
+
+TIME WINDOW: 2–3 hours before peak surge.`;
+      log('[Demo] AI response stub shown — add ANTHROPIC_API_KEY to enable');
+      return;
+    }
+
+    output.textContent = 'Analyzing…';
+    let dots = 0;
+    const thinking = setInterval(() => {
+      output.textContent = 'Analyzing' + '.'.repeat((++dots % 3) + 1);
+    }, 350);
+
+    try {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': ANTHROPIC_API_KEY,
+          'anthropic-version': '2023-06-01'
+        },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-20250514',
+          max_tokens: 1000,
+          messages: [{ role: 'user', content: prompt }]
+        })
+      });
+      clearInterval(thinking);
+      const data = await res.json();
+      const text = data.content?.[0]?.text ?? 'No response received.';
+      output.textContent = text;
+      log('✓ AI analysis complete');
+    } catch(e) {
+      clearInterval(thinking);
+      output.textContent = 'Error: AI request failed — ' + e.message;
+      log('Error: AI call failed — ' + e.message);
+    }
+  }
+
+  // ── INIT LOG ──────────────────────────────────────
+  log('Hybrid Disaster Intelligence Platform initialized');
+  log('Sea level monitoring active — thresholds: Watch 0.5m · Alert 1.0m · Critical 2.0m');
+</script>
+</body>
+</html>
